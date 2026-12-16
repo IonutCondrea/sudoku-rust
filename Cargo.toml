@@ -1,0 +1,10 @@
+[package]
+name = "sudoku"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+
+# Puzzle generation is noticeably slow without optimizations.
+[profile.dev]
+opt-level = 2
