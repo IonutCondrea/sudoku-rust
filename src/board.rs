@@ -34,4 +34,11 @@ impl Board {
                 .any(|(r, c)| (r, c) != (row, col) && self.cells[r][c] == Some(digit))
         })
     }
+
+    /// The digits that can be placed in a cell without breaking the rules.
+    pub fn candidates(&self, row: usize, col: usize) -> Vec<u8> {
+        (1..=9)
+            .filter(|&digit| !self.has_conflict(row, col, digit))
+            .collect()
+    }
 }
