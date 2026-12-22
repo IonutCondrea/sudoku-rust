@@ -1,4 +1,5 @@
 mod board;
+mod game;
 mod generator;
 
 use board::SIZE;
