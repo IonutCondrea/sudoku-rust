@@ -139,9 +139,12 @@ fn draw_game(out: &mut impl Write, game: &Game) -> io::Result<()> {
     )?;
     draw_board(out, game)?;
     let message = if game.is_solved() {
-        "Congratulations, you solved it!".green().bold()
+        "Congratulations, you solved it!".to_string().green().bold()
     } else {
-        "".stylize()
+        match game.wrong_cells() {
+            0 => String::new().stylize(),
+            count => format!("Wrong cells: {count}").red(),
+        }
     };
     queue!(
         out,
@@ -192,7 +195,11 @@ fn draw_board(out: &mut impl Write, game: &Game) -> io::Result<()> {
 
 fn cell_style(game: &Game, row: usize, col: usize) -> ContentStyle {
     let style = ContentStyle::new();
-    let style = if game.is_given(row, col) {
+    let style = if game.is_wrong(row, col) {
+        style.with(Color::White).on(Color::DarkRed)
+    } else if game.is_in_conflict(row, col) {
+        style.with(Color::Red).bold()
+    } else if game.is_given(row, col) {
         style.bold()
     } else if game.value(row, col).is_some() {
         style.with(Color::Cyan)

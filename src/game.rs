@@ -59,6 +59,25 @@ impl Game {
         }
     }
 
+    /// True if the player wrote a digit that does not match the solution.
+    pub fn is_wrong(&self, row: usize, col: usize) -> bool {
+        let value = self.value(row, col);
+        value.is_some() && value != self.puzzle.solution.get(row, col)
+    }
+
+    /// True if the digit in the cell is repeated in its row, column or box.
+    pub fn is_in_conflict(&self, row: usize, col: usize) -> bool {
+        self.value(row, col)
+            .is_some_and(|digit| self.board.has_conflict(row, col, digit))
+    }
+
+    pub fn wrong_cells(&self) -> usize {
+        (0..SIZE)
+            .flat_map(|row| (0..SIZE).map(move |col| (row, col)))
+            .filter(|&(row, col)| self.is_wrong(row, col))
+            .count()
+    }
+
     pub fn is_solved(&self) -> bool {
         self.board == self.puzzle.solution
     }
