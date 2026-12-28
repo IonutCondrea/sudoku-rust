@@ -1,11 +1,12 @@
 use std::io::{self, BufWriter, Write};
+use std::time::Duration;
 
 use crossterm::cursor::{Hide, MoveTo, MoveToNextLine, Show};
 use crossterm::event::{self, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crossterm::style::{Color, ContentStyle, Print, PrintStyledContent, Stylize};
 use crossterm::terminal::{
-    self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode,
-    enable_raw_mode,
+    self, BeginSynchronizedUpdate, Clear, ClearType, EndSynchronizedUpdate, EnterAlternateScreen,
+    LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
 };
 use crossterm::{execute, queue};
 
@@ -16,6 +17,8 @@ use crate::generator::Difficulty;
 const BOX_SIZE: usize = 3;
 const MIN_WIDTH: u16 = 50;
 const MIN_HEIGHT: u16 = 19;
+/// How long to wait for a key before the timer is redrawn.
+const REFRESH_INTERVAL: Duration = Duration::from_millis(250);
 
 enum Screen {
     Menu { selected: usize },
@@ -35,6 +38,10 @@ fn main_loop(out: &mut impl Write) -> io::Result<()> {
     let mut screen = Some(Screen::Menu { selected: 0 });
     while let Some(current) = screen {
         draw(out, &current)?;
+        if !event::poll(REFRESH_INTERVAL)? {
+            screen = Some(current);
+            continue;
+        }
         screen = match event::read()? {
             Event::Key(key) if key.kind != KeyEventKind::Release => handle_key(current, key),
             _ => Some(current),
@@ -89,7 +96,12 @@ fn handle_game_key(mut game: Box<Game>, code: KeyCode) -> Option<Screen> {
 }
 
 fn draw(out: &mut impl Write, screen: &Screen) -> io::Result<()> {
-    queue!(out, Clear(ClearType::All), MoveTo(0, 0))?;
+    queue!(
+        out,
+        BeginSynchronizedUpdate,
+        Clear(ClearType::All),
+        MoveTo(0, 0)
+    )?;
     let (width, height) = terminal::size()?;
     if width < MIN_WIDTH || height < MIN_HEIGHT {
         queue!(
@@ -104,7 +116,18 @@ fn draw(out: &mut impl Write, screen: &Screen) -> io::Result<()> {
             Screen::Playing(game) => draw_game(out, game)?,
         }
     }
+    queue!(out, EndSynchronizedUpdate)?;
     out.flush()
+}
+
+fn format_time(duration: Duration) -> String {
+    let seconds = duration.as_secs();
+    format!(
+        "{:02}:{:02}:{:02}",
+        seconds / 3600,
+        seconds / 60 % 60,
+        seconds % 60
+    )
 }
 
 fn draw_menu(out: &mut impl Write, selected: usize) -> io::Result<()> {
@@ -134,7 +157,11 @@ fn draw_game(out: &mut impl Write, game: &Game) -> io::Result<()> {
     queue!(
         out,
         PrintStyledContent("SUDOKU".bold()),
-        Print(format!("  {}", game.difficulty.name())),
+        Print(format!(
+            "  {}  Time: {}",
+            game.difficulty.name(),
+            format_time(game.elapsed())
+        )),
         MoveToNextLine(2)
     )?;
     draw_board(out, game)?;

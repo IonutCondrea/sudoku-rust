@@ -1,3 +1,5 @@
+use std::time::{Duration, Instant};
+
 use crate::board::{Board, SIZE};
 use crate::generator::{Difficulty, Puzzle};
 
@@ -14,6 +16,9 @@ pub struct Game {
     puzzle: Puzzle,
     board: Board,
     cursor: (usize, usize),
+    started: Instant,
+    /// How long the game took, set when the puzzle is solved.
+    finished_in: Option<Duration>,
 }
 
 impl Game {
@@ -24,6 +29,8 @@ impl Game {
             board: puzzle.start,
             puzzle,
             cursor: (SIZE / 2, SIZE / 2),
+            started: Instant::now(),
+            finished_in: None,
         }
     }
 
@@ -56,6 +63,17 @@ impl Game {
         let (row, col) = self.cursor;
         if !self.is_given(row, col) && !self.is_solved() {
             self.board.set(row, col, value);
+            if self.is_solved() {
+                self.finished_in = Some(self.started.elapsed());
+            }
+        }
+    }
+
+    /// Time spent on the puzzle. It stops when the puzzle is solved.
+    pub fn elapsed(&self) -> Duration {
+        match self.finished_in {
+            Some(duration) => duration,
+            None => self.started.elapsed(),
         }
     }
 
